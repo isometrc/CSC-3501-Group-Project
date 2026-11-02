@@ -1,11 +1,16 @@
 // http package needed to create the web server to serve index.html
 // A web server is only needed for the development environment.
 // On the remote github.io page, index.html will be served by github's web server.
-const http = require('http')
+const http = require('http');
 
-// Creates a web server and serves some text as a test.
+// Filesystem package needed to read index.html and send its data to the client.
+const fs = require('fs');
+var indexFileData = fs.readFileSync('index.html');
+
+// Creates a web server and serves index.html
 const server = http.createServer((request, response) => {
-    response.end("Hello World.");
+    response.writeHead(200, {"content-type": "text/html"});
+    response.end(indexFileData);
 });
 
 // Starts the web server. It will listen on port 8080 of any available interface.
