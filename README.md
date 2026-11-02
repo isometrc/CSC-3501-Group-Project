@@ -13,7 +13,15 @@ If working on a new feature:
 
 ---
 
-# About the Game
+## About the Game
 A series of puzzles where players need to figure out which computer components should be put into spaces on an incomplete circuit to make it function to the specification.
 - [Phaser.js](https://phaser.io/oss/docs/phaser/getting-started/what-is-phaser) handles game logic.
 - [http](https://nodejs.org/api/http.html) is to set up a simple web server.
+
+---
+
+## How To Run the Game (in the development environment)
+1. Clone the repository.
+2. Install Node.js
+3. Run ```node index.js``` while in the project's directory.
+4. Go to ```localhost:8080``` on your web browser.
