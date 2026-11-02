@@ -1,5 +1,5 @@
 // Contains information about the state of a port.
-class Port {
+export class Port {
     constructor(targetID, targetPort) {
         this.targetID = targetID; // The ID of the sender (if input port) or recipient (if output port) of the value data.
         this.targetPort = targetPort; // The port that sent (if input port) or will receive (if output port) the value data.
@@ -10,7 +10,7 @@ class Port {
 
 // Defines the properties and general behavior of a component.
 // Other components will extend this class and override the process function to change their behavior.
-class Component {
+export class Component {
     constructor(componentName, componentID, inputPortsCount, outputPortsCount) {
         this.componentName = componentName; // The name of the type of component.
         this.componentID = componentID; // The ID of the component, which others will reference to identify it in the components list.
@@ -20,6 +20,15 @@ class Component {
 
         this.outputPorts = new Array(); // An array of Ports containing output values.
         this.outputPorts.length = outputPortsCount;
+    }
+
+    // Fills the lists of input and output ports with empty values, to be set by the attachment functions.
+    initializePorts() {
+        while (this.inputPorts.length < this.inputPortsCount)
+            this.inputPorts.push(null);
+
+        while (this.outputPorts.length < this.outputPortsCount)
+            this.outputPorts.push(null);
     }
 
     // Reads input values, acts on said inputs and sets output ports values.
@@ -55,8 +64,7 @@ class Component {
     // @param localOutputPortID: the output port on this component that will be linked to the input port on the target.
     // @param componentIDToAttachTo: the ID of the component that contains the input port this component's output port will be linked to.
     // @param componentPortToAttachTo: the input port on the other component that this component's output port will be linked to.
-    attachOutputPort(componentsList, localOutputPortID, componentIDToAttachTo, componentPortToAttachTo)
-    {
+    attachOutputPort(componentsList, localOutputPortID, componentIDToAttachTo, componentPortToAttachTo) {
         // Creates a new output port targetting the other component's input port and replaces the old local output port.
         var newLocalOutputPort = new Port(componentIDToAttachTo, componentPortToAttachTo);
         this.outputPorts[localOutputPortID] = newLocalOutputPort;
@@ -92,7 +100,7 @@ class Component {
 }
 
 // Contains information about, and defines the behavior of, a circuit.
-class Circuit {
+export class Circuit {
     constructor(circuitName) {
         this.circuitName = circuitName; // The title of the circuit.
         this.components = new Array(); // A list of the components on this circuit.
