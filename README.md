@@ -1,8 +1,8 @@
 # CSC-3501-Group-Project
 Tasks: check the [Kanban board](https://github.com/users/isometrc/projects/1/views/1)
 
-- main branch: for major builds
-- dev branch: for incomplete builds
+- [main](https://github.com/isometrc/CSC-3501-Group-Project/tree/main) branch: for major builds
+- [dev](https://github.com/isometrc/CSC-3501-Group-Project/tree/dev) branch: for incomplete builds
 
 If working on a new feature:
 1. Make a branch sourcing from the dev branch
