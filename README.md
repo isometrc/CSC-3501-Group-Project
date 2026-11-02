@@ -5,9 +5,11 @@ Tasks: check the [Kanban board](https://github.com/users/isometrc/projects/1/vie
 - [dev](https://github.com/isometrc/CSC-3501-Group-Project/tree/dev) branch: for incomplete builds
 
 If working on a new feature:
-1. Make a branch sourcing from the dev branch
-2. Make changes in the new branch to implement feature/complete task
-3. Make a pull request to merge the branch to the dev branch.
+1. Assign yourself to the task on the kanban board.
+2. Make a branch sourcing from the dev branch
+3. Make changes in the new branch to implement feature/complete task
+4. Make a pull request to merge the branch to the dev branch.
+5. Link the pull request to the task on the kanban board.
 
 ---
 
