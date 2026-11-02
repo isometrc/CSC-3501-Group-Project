@@ -13,5 +13,5 @@ If working on a new feature:
 
 # About the Game
 A series of puzzles where players need to figure out which computer components should be put into spaces on an incomplete circuit to make it function to the specification.
-- Phaser.js handles game logic.
-- http-server npm package to set up a simple web server.
+- [Phaser.js](https://phaser.io/oss/docs/phaser/getting-started/what-is-phaser) handles game logic.
+- [http](https://nodejs.org/api/http.html) is to set up a simple web server.
