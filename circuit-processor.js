@@ -15,20 +15,18 @@ export class Component {
         this.componentName = componentName; // The name of the type of component.
         this.componentID = componentID; // The ID of the component, which others will reference to identify it in the components list.
 
-        this.inputPorts = new Array(); // An array of Ports containing input values.
-        this.inputPorts.length = inputPortsCount;
-
-        this.outputPorts = new Array(); // An array of Ports containing output values.
-        this.outputPorts.length = outputPortsCount;
+        this.inputPorts = new Array(inputPortsCount); // An array of Ports containing input values.
+        this.outputPorts = new Array(outputPortsCount); // An array of Ports containing output values.
+        this.initializePorts();
     }
 
-    // Fills the lists of input and output ports with empty values, to be set by the attachment functions.
+    // Populate empty slots without replacing ports that have already been connected.
     initializePorts() {
-        while (this.inputPorts.length < this.inputPortsCount)
-            this.inputPorts.push(null);
+        for (let i = 0; i < this.inputPorts.length; i++)
+            if (!this.inputPorts[i]) this.inputPorts[i] = new Port();
 
-        while (this.outputPorts.length < this.outputPortsCount)
-            this.outputPorts.push(null);
+        for (let i = 0; i < this.outputPorts.length; i++)
+            if (!this.outputPorts[i]) this.outputPorts[i] = new Port();
     }
 
     // Reads input values, acts on said inputs and sets output ports values.
@@ -48,7 +46,7 @@ export class Component {
     attachInputPort(attacheeID, attacheePort, targetPort)
     {
         // Target port shouldn't be larger than or equal to the total number of ports or less than 0.
-        if (targetPort >= this.inputPorts.length || targetPort < 0)
+        if (!Number.isInteger(targetPort) || targetPort >= this.inputPorts.length || targetPort < 0)
         {
             console.error("A component tried to attach to a port out of range.");
             return;
@@ -65,12 +63,19 @@ export class Component {
     // @param componentIDToAttachTo: the ID of the component that contains the input port this component's output port will be linked to.
     // @param componentPortToAttachTo: the input port on the other component that this component's output port will be linked to.
     attachOutputPort(componentsList, localOutputPortID, componentIDToAttachTo, componentPortToAttachTo) {
+        const target = componentsList[componentIDToAttachTo];
+        if (!Number.isInteger(localOutputPortID) || localOutputPortID < 0 || localOutputPortID >= this.outputPorts.length ||
+            !target || !Number.isInteger(componentPortToAttachTo) || componentPortToAttachTo < 0 || componentPortToAttachTo >= target.inputPorts.length) {
+            console.error("A component tried to attach to a port out of range.");
+            return;
+        }
+
         // Creates a new output port targetting the other component's input port and replaces the old local output port.
         var newLocalOutputPort = new Port(componentIDToAttachTo, componentPortToAttachTo);
         this.outputPorts[localOutputPortID] = newLocalOutputPort;
 
         // Tells the other component's input port to list this output port as the linked one.
-        componentsList[componentIDToAttachTo].attachToInputPort(this.componentID, localOutputPortID, componentPortToAttachTo);
+        target.attachInputPort(this.componentID, localOutputPortID, componentPortToAttachTo);
     }
 
     // Sets the value on the specified input port to a newly given value.
@@ -79,7 +84,7 @@ export class Component {
     // @param newValue: the number that inputPort's value will be updated to.
     receiveInput(inputPort, newValue) {
         // Prints an error if an impossible port is targetted.
-        if (inputPort >= this.inputPorts.length || inputPort < 0) {
+        if (!Number.isInteger(inputPort) || inputPort >= this.inputPorts.length || inputPort < 0) {
             console.error(this.componentName + ": received transmission to an input port outside its range.");
             return;
         }
@@ -88,14 +93,16 @@ export class Component {
         this.inputPorts[inputPort].value = newValue;
 
         // The port has received an input, so it is ready to be processed on the next step.
-        this.inputPorts.readyToBeProcessed = true;
+        this.inputPorts[inputPort].readyToBeProcessed = true;
     }
 
     // Sends out the value on every output port to its linked target.
     // @param componentsArray: the list of all components in the circuit. Needed to call receive input on the targets with the given information.
     sendOutputs(componentsArray) {
-        for (i = 0; i < this.outputPorts.length; i++)
-            componentsArray[this.outputPorts[i].targetID].receiveInput(this.componentID, i, this.outputPorts[i].targetPort, this.outputPorts.value);
+        for (const outputPort of this.outputPorts) {
+            if (outputPort.targetID != null)
+                componentsArray[outputPort.targetID].receiveInput(outputPort.targetPort, outputPort.value);
+        }
     }
 }
 
@@ -108,22 +115,10 @@ export class Circuit {
 
     // Performs a process call on each component on the array if its inputs have been received.
     nextStep() {
-        // The following occurs for every component on the list.
+        // Components process in list order, so a signal can reach a later component in this step.
         for (const component of this.components) {
-            allInputsReady = true;
-
-            // Checks if all inputs have been received on each component on the list.
-            for (const inputPort in component.inputPorts) {
-                if (!allInputsReady) { return };
-
-                if (inputPort.readyToBeProcessed == false) {
-                    allInputsReady = false;
-                }
-            }
-
-            // The component will only process if all its inputs have been received.
-            if (allInputsReady)
-                process();
+            if (component.inputPorts.every(inputPort => inputPort.readyToBeProcessed))
+                component.process(this.components);
         }
     }
 }

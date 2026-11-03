@@ -1,0 +1,123 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { Component, Circuit, Port } from '../circuit-processor.js';
+import { ANDGate, XORGate } from '../circuit-components.js';
+
+test('ports are initialized and initialization preserves connections', () => {
+    const component = new Component('test', 0, 2, 1);
+    assert.equal(component.inputPorts.length, 2);
+    assert.equal(component.outputPorts.length, 1);
+    assert.ok([...component.inputPorts, ...component.outputPorts].every(port => port instanceof Port));
+    component.attachInputPort(1, 0, 0);
+    const connected = component.inputPorts[0];
+    component.initializePorts();
+    assert.equal(component.inputPorts[0], connected);
+});
+
+for (const [a, b, result] of [[0, 0, 0], [0, 1, 1], [1, 0, 1], [1, 1, 0]]) {
+    test(`XOR ${a}, ${b} produces ${result} and propagates`, () => {
+        const gate = new XORGate(0);
+        const sink = new Component('sink', 1, 1, 0);
+        const components = [gate, sink];
+        gate.attachOutputPort(components, 0, 1, 0);
+        assert.equal(gate.componentName, 'XOR Gate');
+        assert.deepEqual([gate.outputPorts[0].targetID, gate.outputPorts[0].targetPort], [1, 0]);
+        assert.deepEqual([sink.inputPorts[0].targetID, sink.inputPorts[0].targetPort], [0, 0]);
+        gate.receiveInput(0, a);
+        gate.receiveInput(1, b);
+        gate.process(components);
+        assert.equal(gate.outputPorts[0].value, result);
+        assert.equal(sink.inputPorts[0].value, result);
+        assert.equal(sink.inputPorts[0].readyToBeProcessed, true);
+        assert.ok(gate.inputPorts.every(port => !port.readyToBeProcessed));
+    });
+}
+
+for (const [a, b, result] of [[0, 0, 0], [0, 1, 0], [1, 0, 0], [1, 1, 1]]) {
+    test(`AND ${a}, ${b} produces ${result} and propagates`, () => {
+        const gate = new ANDGate(0);
+        const sink = new Component('sink', 1, 1, 0);
+        const components = [gate, sink];
+        gate.attachOutputPort(components, 0, 1, 0);
+        assert.equal(gate.componentName, 'AND Gate');
+        assert.equal(gate.componentID, 0);
+        assert.equal(gate.inputPorts.length, 2);
+        assert.equal(gate.outputPorts.length, 1);
+        gate.receiveInput(0, a);
+        gate.receiveInput(1, b);
+        gate.process(components);
+        assert.equal(gate.outputPorts[0].value, result);
+        assert.equal(sink.inputPorts[0].value, result);
+        assert.equal(sink.inputPorts[0].readyToBeProcessed, true);
+        assert.ok(gate.inputPorts.every(port => !port.readyToBeProcessed));
+    });
+}
+
+test('nextStep propagates AND output to an XOR gate', () => {
+    const circuit = new Circuit('AND to XOR');
+    const and = new ANDGate(0);
+    const xor = new XORGate(1);
+    circuit.components.push(and, xor);
+    and.attachOutputPort(circuit.components, 0, 1, 0);
+    and.receiveInput(0, 1);
+    xor.receiveInput(1, 0);
+    circuit.nextStep();
+    assert.equal(xor.inputPorts[0].readyToBeProcessed, false);
+    and.receiveInput(1, 1);
+    circuit.nextStep();
+    assert.equal(xor.outputPorts[0].value, 1);
+    assert.ok(and.inputPorts.every(port => !port.readyToBeProcessed));
+    assert.ok(xor.inputPorts.every(port => !port.readyToBeProcessed));
+});
+
+test('nextStep skips incomplete inputs and processes other ready components', () => {
+    const circuit = new Circuit('test');
+    const waiting = new XORGate(0);
+    const ready = new XORGate(1);
+    circuit.components.push(waiting, ready);
+    waiting.receiveInput(0, 1);
+    ready.receiveInput(0, 1);
+    ready.receiveInput(1, 0);
+    circuit.nextStep();
+    assert.equal(waiting.inputPorts[0].readyToBeProcessed, true);
+    assert.equal(ready.outputPorts[0].value, 1);
+    assert.ok(ready.inputPorts.every(port => !port.readyToBeProcessed));
+    circuit.nextStep();
+    assert.equal(ready.outputPorts[0].value, 1);
+    waiting.receiveInput(1, 1);
+    circuit.nextStep();
+    assert.equal(waiting.outputPorts[0].value, 0);
+    assert.ok(waiting.inputPorts.every(port => !port.readyToBeProcessed));
+});
+
+test('nextStep propagates to later components in list order', () => {
+    const circuit = new Circuit('chain');
+    const first = new XORGate(0);
+    const second = new XORGate(1);
+    circuit.components.push(first, second);
+    first.attachOutputPort(circuit.components, 0, 1, 0);
+    first.receiveInput(0, 1);
+    first.receiveInput(1, 0);
+    second.receiveInput(1, 1);
+    circuit.nextStep();
+    assert.equal(second.outputPorts[0].value, 0);
+    assert.ok(second.inputPorts.every(port => !port.readyToBeProcessed));
+});
+
+test('invalid connections do not modify ports', () => {
+    const source = new Component('source', 0, 0, 1);
+    const target = new Component('target', 1, 1, 0);
+    const components = [source, target];
+    const oldError = console.error;
+    console.error = () => {};
+    try {
+        source.attachOutputPort(components, 1, 1, 0);
+        source.attachOutputPort(components, 0, 1, 1);
+        source.attachOutputPort(components, 0, 2, 0);
+        assert.equal(source.outputPorts.length, 1);
+        assert.equal(source.outputPorts[0].targetID, undefined);
+        assert.equal(target.inputPorts[0].targetID, undefined);
+    } finally {
+        console.error = oldError;
+    }
+});
