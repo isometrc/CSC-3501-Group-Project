@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Component, Circuit, Port } from '../circuit-processor.js';
-import { XORGate } from '../circuit-components.js';
+import { ANDGate, XORGate } from '../circuit-components.js';
 
 test('ports are initialized and initialization preserves connections', () => {
     const component = new Component('test', 0, 2, 1);
@@ -32,6 +32,43 @@ for (const [a, b, result] of [[0, 0, 0], [0, 1, 1], [1, 0, 1], [1, 1, 0]]) {
         assert.ok(gate.inputPorts.every(port => !port.readyToBeProcessed));
     });
 }
+
+for (const [a, b, result] of [[0, 0, 0], [0, 1, 0], [1, 0, 0], [1, 1, 1]]) {
+    test(`AND ${a}, ${b} produces ${result} and propagates`, () => {
+        const gate = new ANDGate(0);
+        const sink = new Component('sink', 1, 1, 0);
+        const components = [gate, sink];
+        gate.attachOutputPort(components, 0, 1, 0);
+        assert.equal(gate.componentName, 'AND Gate');
+        assert.equal(gate.componentID, 0);
+        assert.equal(gate.inputPorts.length, 2);
+        assert.equal(gate.outputPorts.length, 1);
+        gate.receiveInput(0, a);
+        gate.receiveInput(1, b);
+        gate.process(components);
+        assert.equal(gate.outputPorts[0].value, result);
+        assert.equal(sink.inputPorts[0].value, result);
+        assert.equal(sink.inputPorts[0].readyToBeProcessed, true);
+        assert.ok(gate.inputPorts.every(port => !port.readyToBeProcessed));
+    });
+}
+
+test('nextStep propagates AND output to an XOR gate', () => {
+    const circuit = new Circuit('AND to XOR');
+    const and = new ANDGate(0);
+    const xor = new XORGate(1);
+    circuit.components.push(and, xor);
+    and.attachOutputPort(circuit.components, 0, 1, 0);
+    and.receiveInput(0, 1);
+    xor.receiveInput(1, 0);
+    circuit.nextStep();
+    assert.equal(xor.inputPorts[0].readyToBeProcessed, false);
+    and.receiveInput(1, 1);
+    circuit.nextStep();
+    assert.equal(xor.outputPorts[0].value, 1);
+    assert.ok(and.inputPorts.every(port => !port.readyToBeProcessed));
+    assert.ok(xor.inputPorts.every(port => !port.readyToBeProcessed));
+});
 
 test('nextStep skips incomplete inputs and processes other ready components', () => {
     const circuit = new Circuit('test');
