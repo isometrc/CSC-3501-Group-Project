@@ -1,7 +1,46 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Component, Circuit, Port } from '../circuit-processor.js';
-import { ANDGate, ORGate, XORGate } from '../circuit-components.js';
+import { ANDGate, ORGate, XORGate, NOTGate } from '../circuit-components.js';
+
+for (const [input, expected] of [[0, 1], [1, 0]]) {
+    test(`NOT ${input} produces ${expected} on every output and propagates`, () => {
+        const gate = new NOTGate(0, 1, 2);
+        const sink = new Component('sink', 1, 2, 0);
+        const components = [gate, sink];
+        gate.attachOutputPort(components, 0, 1, 0);
+        gate.attachOutputPort(components, 1, 1, 1);
+        assert.equal(gate.componentName, 'NOT Gate');
+        gate.receiveInput(0, input);
+        gate.process(components);
+        assert.deepEqual(gate.outputPorts.map(port => port.value), [expected, expected]);
+        assert.deepEqual(sink.inputPorts.map(port => port.value), [expected, expected]);
+        assert.ok(sink.inputPorts.every(port => port.readyToBeProcessed));
+        assert.ok(gate.inputPorts.every(port => !port.readyToBeProcessed));
+    });
+}
+
+test('NOT waits for its input before processing', () => {
+    const circuit = new Circuit('NOT input readiness');
+    const gate = new NOTGate(0);
+    circuit.components.push(gate);
+    assert.deepEqual([gate.inputPorts.length, gate.outputPorts.length], [1, 1]);
+    circuit.nextStep();
+    assert.equal(gate.outputPorts[0].value, 0);
+    gate.receiveInput(0, 0);
+    circuit.nextStep();
+    assert.equal(gate.outputPorts[0].value, 1);
+    assert.equal(gate.inputPorts[0].readyToBeProcessed, false);
+});
+
+test('NOT reads only the first input when configured with excess inputs', () => {
+    const gate = new NOTGate(0, 2);
+    gate.receiveInput(0, 0);
+    gate.receiveInput(1, 1);
+    gate.process([gate]);
+    assert.equal(gate.outputPorts[0].value, 1);
+    assert.ok(gate.inputPorts.every(port => !port.readyToBeProcessed));
+});
 
 for (const Gate of [ANDGate, ORGate, XORGate]) {
     test(`${Gate.name} defaults to two inputs and one output`, () => {
