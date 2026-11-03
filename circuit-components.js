@@ -64,3 +64,18 @@ export class NOTGate extends Component {
         this.sendOutputs(componentsArray);
     }
 }
+
+export class NANDGate extends Component {
+    constructor(componentID, inputPortsCount = 2, outputPortsCount = 1) {
+        super("NAND Gate", componentID, inputPortsCount, outputPortsCount);
+    }
+
+    process(componentsArray) {
+        super.process();
+
+        const result = this.inputPorts.reduce((value, port) => value & port.value, 1) === 0 ? 1 : 0;
+        for (const port of this.outputPorts) port.value = result;
+
+        this.sendOutputs(componentsArray);
+    }
+}

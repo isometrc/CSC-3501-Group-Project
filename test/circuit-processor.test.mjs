@@ -1,7 +1,38 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Component, Circuit, Port } from '../circuit-processor.js';
-import { ANDGate, ORGate, XORGate, NOTGate } from '../circuit-components.js';
+import { ANDGate, ORGate, XORGate, NOTGate, NANDGate } from '../circuit-components.js';
+
+for (const [a, b, expected] of [[0, 0, 1], [0, 1, 1], [1, 0, 1], [1, 1, 0]]) {
+    test(`NAND ${a}, ${b} produces ${expected} and propagates`, () => {
+        const gate = new NANDGate(0);
+        const sink = new Component('sink', 1, 1, 0);
+        const components = [gate, sink];
+        gate.attachOutputPort(components, 0, 1, 0);
+        assert.equal(gate.componentName, 'NAND Gate');
+        gate.receiveInput(0, a);
+        gate.receiveInput(1, b);
+        gate.process(components);
+        assert.equal(gate.outputPorts[0].value, expected);
+        assert.equal(sink.inputPorts[0].value, expected);
+        assert.equal(sink.inputPorts[0].readyToBeProcessed, true);
+        assert.ok(gate.inputPorts.every(port => !port.readyToBeProcessed));
+    });
+}
+
+test('NAND waits for all configured inputs', () => {
+    const circuit = new Circuit('NAND input readiness');
+    const gate = new NANDGate(0);
+    circuit.components.push(gate);
+    gate.receiveInput(0, 0);
+    circuit.nextStep();
+    assert.equal(gate.outputPorts[0].value, 0);
+    assert.equal(gate.inputPorts[0].readyToBeProcessed, true);
+    gate.receiveInput(1, 1);
+    circuit.nextStep();
+    assert.equal(gate.outputPorts[0].value, 1);
+    assert.ok(gate.inputPorts.every(port => !port.readyToBeProcessed));
+});
 
 for (const [input, expected] of [[0, 1], [1, 0]]) {
     test(`NOT ${input} produces ${expected} on every output and propagates`, () => {
@@ -42,7 +73,7 @@ test('NOT reads only the first input when configured with excess inputs', () => 
     assert.ok(gate.inputPorts.every(port => !port.readyToBeProcessed));
 });
 
-for (const Gate of [ANDGate, ORGate, XORGate]) {
+for (const Gate of [ANDGate, ORGate, XORGate, NANDGate]) {
     test(`${Gate.name} defaults to two inputs and one output`, () => {
         const gate = new Gate(0);
         assert.equal(gate.inputPorts.length, 2);
@@ -58,6 +89,8 @@ for (const [Gate, inputs, expected] of [
     [ORGate, [0, 0, 1, 0], 1],
     [XORGate, [1, 1, 1], 1],
     [XORGate, [1, 1, 1, 1], 0],
+    [NANDGate, [1, 1, 1], 0],
+    [NANDGate, [1, 1, 0, 1], 1],
 ]) {
     test(`${Gate.name} processes ${inputs.join(', ')} on every output`, () => {
         const gate = new Gate(0, inputs.length, 2);
