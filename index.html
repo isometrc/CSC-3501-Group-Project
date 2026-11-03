@@ -21,9 +21,36 @@
                 preload() {}
 
                 // Called when the window has been created, effectively the first frame of gameplay.
-                // Draws a rectangle to the screen for now.
                 create() {
-                    var testRectangle = this.add.rectangle(400, 300, 400, 400, 0xFFFFFF);
+                    // The width and height of the two rectangles
+                    var rectangleWidthHeight = 100;
+
+                    // Where the draggable rectangle should spawn and be returned to.
+                    var draggableRectangleDefaultXLocation = config.width / 2;
+                    var draggableRectangleDefaultYLocation = config.height - 100;
+
+                    // Spawns both rectangles in their appropriate locations.
+                    var centralRectangle = this.add.rectangle(config.width / 2, config.height/2, rectangleWidthHeight, rectangleWidthHeight, 0xFFFFFF);
+                    var rectangleToBeDragged = this.add.rectangle(draggableRectangleDefaultXLocation, draggableRectangleDefaultYLocation, rectangleWidthHeight, rectangleWidthHeight, 0xFF0000);
+
+                    // Permits the draggable rectangle to be dragged.
+                    rectangleToBeDragged.setInteractive({ draggable: true });
+                    this.input.setDraggable(rectangleToBeDragged);
+
+                    // Registers a lambda function to the drag event. Will be called every frame while dragging.
+                    // Sets the position of the draggable rectangle to that of the mouse pointer. 
+                    rectangleToBeDragged.on("drag", (pointer, dragX, dragY) => {
+                        rectangleToBeDragged.setPosition(dragX, dragY);
+                    });
+
+                    // Registers the a lambda function to the event called when the player stops dragging the rectangle.
+                    // Paints the central rectangle red if there is any overlap between the two. Resets the location of the dragged rectangle.
+                    rectangleToBeDragged.on("dragend", (pointer, dragX, dragY) => {
+                        if (Phaser.Geom.Intersects.RectangleToRectangle(centralRectangle, rectangleToBeDragged))
+                            centralRectangle.fillColor = 0xFF0000;
+
+                            rectangleToBeDragged.setPosition(draggableRectangleDefaultXLocation, draggableRectangleDefaultYLocation);
+                    });
                 }
             }
 
