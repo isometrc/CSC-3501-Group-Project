@@ -3,6 +3,59 @@ import assert from 'node:assert/strict';
 import { Component, Circuit, Port } from '../circuit-processor.js';
 import { ANDGate, ORGate, XORGate } from '../circuit-components.js';
 
+for (const Gate of [ANDGate, ORGate, XORGate]) {
+    test(`${Gate.name} defaults to two inputs and one output`, () => {
+        const gate = new Gate(0);
+        assert.equal(gate.inputPorts.length, 2);
+        assert.equal(gate.outputPorts.length, 1);
+        assert.equal(new Gate(0, 3).outputPorts.length, 1);
+    });
+}
+
+for (const [Gate, inputs, expected] of [
+    [ANDGate, [1, 1, 1], 1],
+    [ANDGate, [1, 1, 0, 1], 0],
+    [ORGate, [0, 0, 0], 0],
+    [ORGate, [0, 0, 1, 0], 1],
+    [XORGate, [1, 1, 1], 1],
+    [XORGate, [1, 1, 1, 1], 0],
+]) {
+    test(`${Gate.name} processes ${inputs.join(', ')} on every output`, () => {
+        const gate = new Gate(0, inputs.length, 2);
+        const sink = new Component('sink', 1, 2, 0);
+        const components = [gate, sink];
+        gate.attachOutputPort(components, 0, 1, 0);
+        gate.attachOutputPort(components, 1, 1, 1);
+        inputs.forEach((value, index) => gate.receiveInput(index, value));
+        gate.process(components);
+        assert.deepEqual(gate.outputPorts.map(port => port.value), [expected, expected]);
+        assert.deepEqual(sink.inputPorts.map(port => port.value), [expected, expected]);
+        assert.ok(sink.inputPorts.every(port => port.readyToBeProcessed));
+        assert.ok(gate.inputPorts.every(port => !port.readyToBeProcessed));
+        assert.deepEqual(sink.inputPorts.map(port => [port.targetID, port.targetPort]), [[0, 0], [0, 1]]);
+    });
+}
+
+test('nextStep waits for all configured inputs and propagates each output downstream', () => {
+    const circuit = new Circuit('multi-port chain');
+    const source = new XORGate(0, 3, 2);
+    const downstream = new ANDGate(1, 3, 2);
+    circuit.components.push(source, downstream);
+    source.attachOutputPort(circuit.components, 0, 1, 0);
+    source.attachOutputPort(circuit.components, 1, 1, 1);
+    source.receiveInput(0, 1);
+    source.receiveInput(1, 1);
+    downstream.receiveInput(2, 1);
+    circuit.nextStep();
+    assert.ok(downstream.inputPorts.slice(0, 2).every(port => !port.readyToBeProcessed));
+    assert.equal(downstream.inputPorts[2].readyToBeProcessed, true);
+    source.receiveInput(2, 1);
+    circuit.nextStep();
+    assert.deepEqual(downstream.outputPorts.map(port => port.value), [1, 1]);
+    assert.ok(source.inputPorts.every(port => !port.readyToBeProcessed));
+    assert.ok(downstream.inputPorts.every(port => !port.readyToBeProcessed));
+});
+
 test('ports are initialized and initialization preserves connections', () => {
     const component = new Component('test', 0, 2, 1);
     assert.equal(component.inputPorts.length, 2);
