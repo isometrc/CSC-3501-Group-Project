@@ -331,3 +331,19 @@ test('Switch sends its state to the connected component', () => {
     assert.equal(sink.inputPorts[0].value, 1);
     assert.equal(sink.inputPorts[0].readyToBeProcessed, true);
 });
+
+test('Switch toggles between off and on', () => {
+    // PREPARE: a switch created without a starting state
+    const sw = new Switch(0);
+
+    // CHECK: it should start off
+    assert.equal(sw.isOn, 0);
+
+    // ACT + CHECK: one toggle turns it on
+    sw.toggle();
+    assert.equal(sw.isOn, 1);
+
+    // ACT + CHECK: a second toggle turns it off again
+    sw.toggle();
+    assert.equal(sw.isOn, 0);
+});
