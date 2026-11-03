@@ -2,8 +2,42 @@
 <html>
     <head>
         <script src="//cdn.jsdelivr.net/npm/phaser@3.86.0/dist/phaser.min.js"></script>
+        <script type="module" src="circuit-processor.js"></script>
     </head>
     <body>
-        <p> This is index.html </p>
+        <script type="module">
+            // References the file that defines Circuits, the base component class and a port.
+            import { Circuit } from "./circuit-processor.js";
+
+            // This scene will be the puzzle window, consisting of a circuit with gaps to drag components into.
+            class CircuitPuzzle extends Phaser.Scene {
+                constructor() {
+                    super();
+
+                    this.currentCircuit = new Circuit("Placeholder Circuit");
+                }
+
+                // Should be used to load textures/other heavy objects before they are used.
+                preload() {}
+
+                // Called when the window has been created, effectively the first frame of gameplay.
+                // Draws a rectangle to the screen for now.
+                create() {
+                    var testRectangle = this.add.rectangle(400, 300, 400, 400, 0xFFFFFF);
+                }
+            }
+
+            // Configuration settings for the game window.
+            const config = {
+                type: Phaser.AUTO,
+                width: 800,
+                height: 600,
+                backgroundColor: '#000000',
+                scene: CircuitPuzzle
+            };
+
+            // Creates the game window using the previous configuration.
+            const game = new Phaser.Game(config);
+        </script>
     </body>
 </html>
