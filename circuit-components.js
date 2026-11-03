@@ -79,3 +79,18 @@ export class NANDGate extends Component {
         this.sendOutputs(componentsArray);
     }
 }
+
+export class NORGate extends Component {
+    constructor(componentID, inputPortsCount = 2, outputPortsCount = 1) {
+        super("NOR Gate", componentID, inputPortsCount, outputPortsCount);
+    }
+
+    process(componentsArray) {
+        super.process();
+
+        const result = this.inputPorts.reduce((value, port) => value | port.value, 0) === 0 ? 1 : 0;
+        for (const port of this.outputPorts) port.value = result;
+
+        this.sendOutputs(componentsArray);
+    }
+}
