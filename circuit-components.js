@@ -49,3 +49,18 @@ export class XORGate extends Component {
         this.sendOutputs(componentsArray);
     }
 }
+
+export class NOTGate extends Component {
+    constructor(componentID, inputPortsCount = 1, outputPortsCount = 1) {
+        super("NOT Gate", componentID, inputPortsCount, outputPortsCount);
+    }
+
+    process(componentsArray) {
+        super.process();
+
+        const result = this.inputPorts[0].value === 0 ? 1 : 0;
+        for (const port of this.outputPorts) port.value = result;
+
+        this.sendOutputs(componentsArray);
+    }
+}
