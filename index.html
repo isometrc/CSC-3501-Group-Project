@@ -73,17 +73,21 @@
 
                     this.currentCircuit = new Circuit("Placeholder Circuit");
                     
-                    var emitter = new Emitter(0);
-                    var andGate = new ANDGate(1);
-                    var resultLED = new LED(2);
+                    var emitter = new Emitter(0, 0, 2);
+                    var andGate = new ANDGate(1, 2, 2);
+                    var andGate2 = new ANDGate(2, 2, 1);
+                    var resultLED = new LED(3, 1, 0)
 
                     this.currentCircuit.components.push(emitter);
                     this.currentCircuit.components.push(andGate);
+                    this.currentCircuit.components.push(andGate2);
                     this.currentCircuit.components.push(resultLED);
 
                     this.currentCircuit.linkComponentsOutputToInput(0, 0, 1, 0);
                     this.currentCircuit.linkComponentsOutputToInput(0, 1, 1, 1);
                     this.currentCircuit.linkComponentsOutputToInput(1, 0, 2, 0);
+                    this.currentCircuit.linkComponentsOutputToInput(1, 1, 2, 1);
+                    this.currentCircuit.linkComponentsOutputToInput(2, 0, 3, 0);
                 }
 
                 createComponentsList(componentsAvailableToPlayer) {
@@ -125,7 +129,27 @@
                         puzzleCircuitArea.add(componentVisual);
                         puzzleCircuitArea.list[i].x = xPosition;
                         puzzleCircuitArea.list[i].y = 0;
-                        console.log(componentVisual);                        
+                    }
+
+                    for (let i = 0; i < this.currentCircuit.components.length; i++) {
+                        for (let j = 0; j < this.currentCircuit.components[i].outputPorts.length; j++) {
+                            if (this.currentCircuit.components[i].outputPorts[j].targetID != null) {
+                                var currentPortX, currentPortY, targetPortX, targetPortY;
+                                currentPortX = puzzleCircuitArea.list[i].list[2].list[j].getBounds().centerX;
+                                currentPortY = puzzleCircuitArea.list[i].list[2].list[j].getBounds().centerY;
+
+                                for (let k = 0; k < this.currentCircuit.components.length; k++) {
+                                    if (this.currentCircuit.components[k].componentID == this.currentCircuit.components[i].outputPorts[j].targetID) {
+                                        targetPortX = puzzleCircuitArea.list[k].list[1].list[this.currentCircuit.components[i].outputPorts[j].targetPort].getBounds().centerX;
+                                        targetPortY = puzzleCircuitArea.list[k].list[1].list[this.currentCircuit.components[i].outputPorts[j].targetPort].getBounds().centerY;
+                                    }
+                                }
+
+                                var vertexPoints = [{x: 0, y: 0}, {x: targetPortX - currentPortX, y: targetPortY - currentPortY}]
+                                var linkingRope = this.add.rope(currentPortX, currentPortY, "__WHITE", 0, vertexPoints, true, [0xFFFFFF, 0xFFFFFF], [1.0, 1.0]);
+                                console.log(linkingRope);
+                            }
+                        }
                     }
                 }
 

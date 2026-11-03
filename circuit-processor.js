@@ -23,10 +23,10 @@ export class Component {
     // Populate empty slots without replacing ports that have already been connected.
     initializePorts() {
         for (let i = 0; i < this.inputPorts.length; i++)
-            if (!this.inputPorts[i]) this.inputPorts[i] = new Port();
+            if (!this.inputPorts[i]) this.inputPorts[i] = new Port(null, null);
 
         for (let i = 0; i < this.outputPorts.length; i++)
-            if (!this.outputPorts[i]) this.outputPorts[i] = new Port();
+            if (!this.outputPorts[i]) this.outputPorts[i] = new Port(null, null);
     }
 
     // Reads input values, acts on said inputs and sets output ports values.
@@ -122,6 +122,11 @@ export class Circuit {
 
             if (this.components[i].componentID == componentInputtingID)
                 inputtingComponentIndex = i;
+        }
+
+        if (outputtingComponentIndex == null || inputtingComponentIndex == null) {
+            console.log("outputIndex: " + outputtingComponentIndex + ", inputIndex: " + inputtingComponentIndex);
+            return;
         }
 
         this.components[outputtingComponentIndex].outputPorts[componentOutputtingPort].targetID = componentInputtingID;
