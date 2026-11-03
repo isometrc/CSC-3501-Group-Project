@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Component, Circuit, Port } from '../circuit-processor.js';
-import { ANDGate, ORGate, XORGate, NOTGate, NANDGate, NORGate } from '../circuit-components.js';
+import { ANDGate, ORGate, XORGate, NOTGate, NANDGate, NORGate, Switch } from '../circuit-components.js';
 
 for (const [a, b, expected] of [[0, 0, 1], [0, 1, 0], [1, 0, 0], [1, 1, 0]]) {
     test(`NOR ${a}, ${b} produces ${expected} and propagates`, () => {
@@ -313,4 +313,21 @@ test('invalid connections do not modify ports', () => {
     } finally {
         console.error = oldError;
     }
+});
+
+test('Switch sends its state to the connected component', () => {
+    // 1. PREPARE
+    const sw = new Switch(0, 1);
+    const sink = new Component('sink', 1, 1, 0);
+    const components = [sw, sink];
+    sw.attachOutputPort(components, 0, 1, 0);
+
+    // 2. ACT
+    sw.process(components);
+
+    // 3. CHECK
+    assert.equal(sw.componentName, 'Switch');
+    assert.equal(sw.outputPorts[0].value, 1);
+    assert.equal(sink.inputPorts[0].value, 1);
+    assert.equal(sink.inputPorts[0].readyToBeProcessed, true);
 });
