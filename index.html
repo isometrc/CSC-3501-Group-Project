@@ -3,11 +3,68 @@
     <head>
         <script src="//cdn.jsdelivr.net/npm/phaser@3.86.0/dist/phaser.min.js"></script>
         <script type="module" src="circuit-processor.js"></script>
+        <script type="module" src="circuit-components.js"></script>
     </head>
     <body>
         <script type="module">
             // References the file that defines Circuits, the base component class and a port.
-            import { Circuit } from "./circuit-processor.js";
+            import { Circuit, Component, Port } from "./circuit-processor.js";
+            import { Emitter, ANDGate, LED } from "./circuit-components.js";
+
+            class ComponentVisual extends Phaser.GameObjects.Container {
+                constructor(scene, x, y, width, height, fillColor, fillAlpha, componentBeingRepresented, componentIDInComponentsList, draggable) {
+                    super(scene, x, y);
+
+                    this.componentBeingRepresented = componentBeingRepresented;
+                    this.componentIDInComponentsList = componentIDInComponentsList;
+
+                    var rectangleShapeInWorld = scene.add.rectangle(0, 0, width, height, fillColor, fillAlpha);
+                    this.add(rectangleShapeInWorld);
+                    this.list[0].x = 0;
+                    this.list[0].y = 0;
+                    
+                    var inputsContainer = scene.add.container();
+                    var outputsContainer = scene.add.container();
+                    this.add([inputsContainer, outputsContainer]);
+
+                    this.list[1].x = -(width / 2);
+                    this.list[1].y = 0;
+
+                    this.list[2].x = width / 2;
+                    this.list[2].y = 0;
+
+                    var top = height / 2;
+                    var bottom = -height / 2;
+
+                    for (let i = 0; i < this.componentBeingRepresented.inputPorts.length; i++) {
+                        let position = top + ((i / (this.componentBeingRepresented.inputPorts.length - 1)) * (bottom - top))
+
+                        var inputCircle = scene.add.circle(0, 0, 5, 0x00FF00, 1.0);
+                        this.list[1].add(inputCircle);
+
+                        this.list[1].list[i].x = 0
+                        this.list[1].list[i].y = position;
+                    }
+
+                    for (let i = 0; i < this.componentBeingRepresented.outputPorts.length; i++) {
+                        let position = top + ((i / (this.componentBeingRepresented.outputPorts.length - 1)) * (bottom - top))
+
+                        var outputCircle = scene.add.circle(0, 0, 5, 0x00FF00, 1.0);
+                        this.list[2].add(outputCircle);
+
+                        this.list[2].list[i].x = 0
+                        this.list[2].list[i].y = 0;
+                    }
+                }
+            }
+
+            Phaser.GameObjects.GameObjectFactory.register('componentVisual', (scene, x, y, width, height, fillColor, fillAlpha, componentBeingRepresented, componentIDInComponentsList) => {
+                var newComponentVisual = new ComponentVisual(scene, x, y, width, height, fillColor, fillAlpha, componentBeingRepresented, componentIDInComponentsList);
+
+                scene.children.add(newComponentVisual);
+
+                return newComponentVisual;
+            });
 
             // This scene will be the puzzle window, consisting of a circuit with gaps to drag components into.
             class CircuitPuzzle extends Phaser.Scene {
@@ -15,6 +72,61 @@
                     super();
 
                     this.currentCircuit = new Circuit("Placeholder Circuit");
+                    
+                    var emitter = new Emitter(0);
+                    var andGate = new ANDGate(1);
+                    var resultLED = new LED(2);
+
+                    this.currentCircuit.components.push(emitter);
+                    this.currentCircuit.components.push(andGate);
+                    this.currentCircuit.components.push(resultLED);
+
+                    this.currentCircuit.linkComponentsOutputToInput(0, 0, 1, 0);
+                    this.currentCircuit.linkComponentsOutputToInput(0, 1, 1, 1);
+                    this.currentCircuit.linkComponentsOutputToInput(1, 0, 2, 0);
+                }
+
+                createComponentsList(componentsAvailableToPlayer) {
+                    var componentsListArea = this.add.container(config.width / 2, (config.height / 2) * 0.8);
+                    var componentsListAreaMaxLeft = (-config.width / 2) * 0.5;
+                    var componentsListAreaMaxRight = (config.width / 2) * 0.5;
+
+                    for (let i = 0; i < componentsAvailableToPlayer.length; i++) {
+                        let xPosition = componentsListAreaMaxLeft + ((i / (componentsAvailableToPlayer.length - 1)) * (componentsListAreaMaxRight - componentsListAreaMaxLeft));
+
+                        var componentRectangle = this.add.rectangle(componentsListArea.x, componentsListArea.y, 30, 30, 0xFFFF00, 1.0);
+                        componentsListArea.add(componentRectangle);
+                        componentRectangle.x = xPosition;
+
+                        componentsListArea.list[i].setInteractive({ draggable: true });
+
+                        componentsListArea.list[i].on("drag", (pointer, dragX, dragY) => {
+                            componentsListArea.list[i].setPosition(dragX, dragY);
+                        });
+
+                        componentsListArea.list[i].on("dragend", (pointer, dragX, dragY, dropped) => {
+                            // Check overlap and handle.
+
+                            componentsListArea.list[i].x = xPosition;
+                            componentsListArea.list[i].y = componentsListArea.y;
+                        });
+                    }
+                }
+
+                createPuzzleCircuit() {
+                    var puzzleCircuitArea = this.add.container(config.width / 2, (config.height / 2) * 0.4);
+                    var puzzleCircuitAreaMaxLeft = (-config.width / 2) * 0.5;
+                    var puzzleCircuitAreaMaxRight = (config.width / 2) * 0.5;
+
+                    for (let i = 0; i < this.currentCircuit.components.length; i++) {
+                        let xPosition = puzzleCircuitAreaMaxLeft + ((i / (this.currentCircuit.components.length - 1)) * (puzzleCircuitAreaMaxRight - puzzleCircuitAreaMaxLeft));
+
+                        var componentVisual = this.add.componentVisual(this, puzzleCircuitArea.x, puzzleCircuitArea.y, 40, 40, 0xFFFFFF, 1.0, this.currentCircuit.components[i], this.currentCircuit.components);
+                        puzzleCircuitArea.add(componentVisual);
+                        puzzleCircuitArea.list[i].x = xPosition;
+                        puzzleCircuitArea.list[i].y = 0;
+                        console.log(componentVisual);                        
+                    }
                 }
 
                 // Should be used to load textures/other heavy objects before they are used.
@@ -22,35 +134,15 @@
 
                 // Called when the window has been created, effectively the first frame of gameplay.
                 create() {
-                    // The width and height of the two rectangles
-                    var rectangleWidthHeight = 100;
 
-                    // Where the draggable rectangle should spawn and be returned to.
-                    var draggableRectangleDefaultXLocation = config.width / 2;
-                    var draggableRectangleDefaultYLocation = config.height - 100;
+                    var componentsAvailableToPlayer = new Array();
+                    componentsAvailableToPlayer.push("XOR Gate");
+                    componentsAvailableToPlayer.push("AND Gate");
+                    componentsAvailableToPlayer.push("OR Gate");
+                    componentsAvailableToPlayer.push("LED");
 
-                    // Spawns both rectangles in their appropriate locations.
-                    var centralRectangle = this.add.rectangle(config.width / 2, config.height/2, rectangleWidthHeight, rectangleWidthHeight, 0xFFFFFF);
-                    var rectangleToBeDragged = this.add.rectangle(draggableRectangleDefaultXLocation, draggableRectangleDefaultYLocation, rectangleWidthHeight, rectangleWidthHeight, 0xFF0000);
-
-                    // Permits the draggable rectangle to be dragged.
-                    rectangleToBeDragged.setInteractive({ draggable: true });
-                    this.input.setDraggable(rectangleToBeDragged);
-
-                    // Registers a lambda function to the drag event. Will be called every frame while dragging.
-                    // Sets the position of the draggable rectangle to that of the mouse pointer. 
-                    rectangleToBeDragged.on("drag", (pointer, dragX, dragY) => {
-                        rectangleToBeDragged.setPosition(dragX, dragY);
-                    });
-
-                    // Registers the a lambda function to the event called when the player stops dragging the rectangle.
-                    // Paints the central rectangle red if there is any overlap between the two. Resets the location of the dragged rectangle.
-                    rectangleToBeDragged.on("dragend", (pointer, dragX, dragY) => {
-                        if (Phaser.Geom.Intersects.RectangleToRectangle(centralRectangle, rectangleToBeDragged))
-                            centralRectangle.fillColor = 0xFF0000;
-
-                            rectangleToBeDragged.setPosition(draggableRectangleDefaultXLocation, draggableRectangleDefaultYLocation);
-                    });
+                    this.createComponentsList(componentsAvailableToPlayer);
+                    this.createPuzzleCircuit();
                 }
             }
 

@@ -113,6 +113,24 @@ export class Circuit {
         this.components = new Array(); // A list of the components on this circuit.
     }
 
+    linkComponentsOutputToInput(componentOutputtingID, componentOutputtingPort, componentInputtingID, componentInputtingPort) {
+        var outputtingComponentIndex, inputtingComponentIndex;
+
+        for (let i = 0; i < this.components.length; i++) {
+            if (this.components[i].componentID == componentOutputtingID)
+                outputtingComponentIndex = i;
+
+            if (this.components[i].componentID == componentInputtingID)
+                inputtingComponentIndex = i;
+        }
+
+        this.components[outputtingComponentIndex].outputPorts[componentOutputtingPort].targetID = componentInputtingID;
+        this.components[outputtingComponentIndex].outputPorts[componentOutputtingPort].targetPort = componentInputtingPort;
+
+        this.components[inputtingComponentIndex].inputPorts[componentInputtingPort].targetID = componentOutputtingID;
+        this.components[inputtingComponentIndex].inputPorts[componentInputtingPort].targetPort = componentOutputtingPort;
+    }
+
     // Performs a process call on each component on the array if its inputs have been received.
     nextStep() {
         // Components process in list order, so a signal can reach a later component in this step.

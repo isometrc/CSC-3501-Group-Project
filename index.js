@@ -7,12 +7,16 @@ const http = require("http");
 const fs = require('fs');
 var indexFileData = fs.readFileSync("index.html");
 circuitProcessorFileData = fs.readFileSync("circuit-processor.js");
+circuitComponentsFileData = fs.readFileSync("circuit-components.js");
 
 // Creates a web server and serves index.html
 const server = http.createServer((request, response) => {
     if (request.url.endsWith("circuit-processor.js")) {
         response.writeHead(200, {"content-type": "text/javascript"});
         response.end(circuitProcessorFileData);
+    } else if (request.url.endsWith("circuit-components.js")) {
+        response.writeHead(200, {"content-type": "text/javascript"});
+        response.end(circuitComponentsFileData);
     } else {
         response.writeHead(200, {"content-type": "text/html"});
         response.end(indexFileData);
