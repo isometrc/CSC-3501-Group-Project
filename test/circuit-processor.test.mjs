@@ -1,7 +1,60 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Component, Circuit, Port } from '../circuit-processor.js';
-import { ANDGate, XORGate } from '../circuit-components.js';
+import { ANDGate, ORGate, XORGate } from '../circuit-components.js';
+
+for (const Gate of [ANDGate, ORGate, XORGate]) {
+    test(`${Gate.name} defaults to two inputs and one output`, () => {
+        const gate = new Gate(0);
+        assert.equal(gate.inputPorts.length, 2);
+        assert.equal(gate.outputPorts.length, 1);
+        assert.equal(new Gate(0, 3).outputPorts.length, 1);
+    });
+}
+
+for (const [Gate, inputs, expected] of [
+    [ANDGate, [1, 1, 1], 1],
+    [ANDGate, [1, 1, 0, 1], 0],
+    [ORGate, [0, 0, 0], 0],
+    [ORGate, [0, 0, 1, 0], 1],
+    [XORGate, [1, 1, 1], 1],
+    [XORGate, [1, 1, 1, 1], 0],
+]) {
+    test(`${Gate.name} processes ${inputs.join(', ')} on every output`, () => {
+        const gate = new Gate(0, inputs.length, 2);
+        const sink = new Component('sink', 1, 2, 0);
+        const components = [gate, sink];
+        gate.attachOutputPort(components, 0, 1, 0);
+        gate.attachOutputPort(components, 1, 1, 1);
+        inputs.forEach((value, index) => gate.receiveInput(index, value));
+        gate.process(components);
+        assert.deepEqual(gate.outputPorts.map(port => port.value), [expected, expected]);
+        assert.deepEqual(sink.inputPorts.map(port => port.value), [expected, expected]);
+        assert.ok(sink.inputPorts.every(port => port.readyToBeProcessed));
+        assert.ok(gate.inputPorts.every(port => !port.readyToBeProcessed));
+        assert.deepEqual(sink.inputPorts.map(port => [port.targetID, port.targetPort]), [[0, 0], [0, 1]]);
+    });
+}
+
+test('nextStep waits for all configured inputs and propagates each output downstream', () => {
+    const circuit = new Circuit('multi-port chain');
+    const source = new XORGate(0, 3, 2);
+    const downstream = new ANDGate(1, 3, 2);
+    circuit.components.push(source, downstream);
+    source.attachOutputPort(circuit.components, 0, 1, 0);
+    source.attachOutputPort(circuit.components, 1, 1, 1);
+    source.receiveInput(0, 1);
+    source.receiveInput(1, 1);
+    downstream.receiveInput(2, 1);
+    circuit.nextStep();
+    assert.ok(downstream.inputPorts.slice(0, 2).every(port => !port.readyToBeProcessed));
+    assert.equal(downstream.inputPorts[2].readyToBeProcessed, true);
+    source.receiveInput(2, 1);
+    circuit.nextStep();
+    assert.deepEqual(downstream.outputPorts.map(port => port.value), [1, 1]);
+    assert.ok(source.inputPorts.every(port => !port.readyToBeProcessed));
+    assert.ok(downstream.inputPorts.every(port => !port.readyToBeProcessed));
+});
 
 test('ports are initialized and initialization preserves connections', () => {
     const component = new Component('test', 0, 2, 1);
@@ -52,6 +105,41 @@ for (const [a, b, result] of [[0, 0, 0], [0, 1, 0], [1, 0, 0], [1, 1, 1]]) {
         assert.ok(gate.inputPorts.every(port => !port.readyToBeProcessed));
     });
 }
+
+for (const [a, b, result] of [[0, 0, 0], [0, 1, 1], [1, 0, 1], [1, 1, 1]]) {
+    test(`OR ${a}, ${b} produces ${result} and propagates`, () => {
+        const gate = new ORGate(0);
+        const sink = new Component('sink', 1, 1, 0);
+        const components = [gate, sink];
+        gate.attachOutputPort(components, 0, 1, 0);
+        assert.equal(gate.componentName, 'OR Gate');
+        assert.equal(gate.componentID, 0);
+        assert.equal(gate.inputPorts.length, 2);
+        assert.equal(gate.outputPorts.length, 1);
+        gate.receiveInput(0, a);
+        gate.receiveInput(1, b);
+        gate.process(components);
+        assert.equal(gate.outputPorts[0].value, result);
+        assert.equal(sink.inputPorts[0].value, result);
+        assert.equal(sink.inputPorts[0].readyToBeProcessed, true);
+        assert.ok(gate.inputPorts.every(port => !port.readyToBeProcessed));
+    });
+}
+
+test('nextStep propagates OR output to an AND gate', () => {
+    const circuit = new Circuit('OR to AND');
+    const or = new ORGate(0);
+    const and = new ANDGate(1);
+    circuit.components.push(or, and);
+    or.attachOutputPort(circuit.components, 0, 1, 0);
+    or.receiveInput(0, 1);
+    or.receiveInput(1, 0);
+    and.receiveInput(1, 1);
+    circuit.nextStep();
+    assert.equal(and.outputPorts[0].value, 1);
+    assert.ok(or.inputPorts.every(port => !port.readyToBeProcessed));
+    assert.ok(and.inputPorts.every(port => !port.readyToBeProcessed));
+});
 
 test('nextStep propagates AND output to an XOR gate', () => {
     const circuit = new Circuit('AND to XOR');
