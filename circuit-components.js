@@ -83,3 +83,71 @@ export class LED extends Component {
         this.sendOutputs(componentsArray);
     }
 }
+
+export class NOTGate extends Component {
+    constructor(componentID, inputPortsCount = 1, outputPortsCount = 1) {
+        super("NOT Gate", componentID, inputPortsCount, outputPortsCount);
+    }
+
+    process(componentsArray) {
+        super.process();
+
+        const result = this.inputPorts[0].value === 0 ? 1 : 0;
+        for (const port of this.outputPorts) port.value = result;
+
+        this.sendOutputs(componentsArray);
+    }
+}
+
+export class NANDGate extends Component {
+    constructor(componentID, inputPortsCount = 2, outputPortsCount = 1) {
+        super("NAND Gate", componentID, inputPortsCount, outputPortsCount);
+    }
+
+    process(componentsArray) {
+        super.process();
+
+        const result = this.inputPorts.reduce((value, port) => value & port.value, 1) === 0 ? 1 : 0;
+        for (const port of this.outputPorts) port.value = result;
+
+        this.sendOutputs(componentsArray);
+    }
+}
+
+export class NORGate extends Component {
+    constructor(componentID, inputPortsCount = 2, outputPortsCount = 1) {
+        super("NOR Gate", componentID, inputPortsCount, outputPortsCount);
+    }
+
+    process(componentsArray) {
+        super.process();
+
+        const result = this.inputPorts.reduce((value, port) => value | port.value, 0) === 0 ? 1 : 0;
+        for (const port of this.outputPorts) port.value = result;
+
+        this.sendOutputs(componentsArray);
+    }
+}
+
+export class Switch extends Component {
+  // Creates a switch with 0 input ports and 1 output port.
+  // isOn = 0 means the switch starts turned off unless another value is given.
+  constructor(componentID, isOn = 0) {
+    super("Switch", componentID, 0, 1);
+    this.isOn = isOn; // Stores the current state of the switch: 1 (on) or 0 (off).
+  }
+
+  // Flips the switch state. Intended to be called when the player clicks the switch.
+  toggle() {
+    this.isOn = this.isOn === 0 ? 1 : 0;
+  }
+
+  // Sets the output port to the switch's current state and sends it to the connected component.
+  process(componentsArray) {
+    super.process();
+
+    for (const port of this.outputPorts) port.value = this.isOn;
+
+    this.sendOutputs(componentsArray);
+  }
+}

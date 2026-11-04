@@ -1,9 +1,110 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Component, Circuit, Port } from '../circuit-processor.js';
-import { ANDGate, ORGate, XORGate } from '../circuit-components.js';
+import { ANDGate, ORGate, XORGate, NOTGate, NANDGate, NORGate, Switch } from '../circuit-components.js';
 
-for (const Gate of [ANDGate, ORGate, XORGate]) {
+for (const [a, b, expected] of [[0, 0, 1], [0, 1, 0], [1, 0, 0], [1, 1, 0]]) {
+    test(`NOR ${a}, ${b} produces ${expected} and propagates`, () => {
+        const gate = new NORGate(0);
+        const sink = new Component('sink', 1, 1, 0);
+        const components = [gate, sink];
+        gate.attachOutputPort(components, 0, 1, 0);
+        assert.equal(gate.componentName, 'NOR Gate');
+        gate.receiveInput(0, a);
+        gate.receiveInput(1, b);
+        gate.process(components);
+        assert.equal(gate.outputPorts[0].value, expected);
+        assert.equal(sink.inputPorts[0].value, expected);
+        assert.equal(sink.inputPorts[0].readyToBeProcessed, true);
+        assert.ok(gate.inputPorts.every(port => !port.readyToBeProcessed));
+    });
+}
+
+test('NOR waits for all configured inputs', () => {
+    const circuit = new Circuit('NOR input readiness');
+    const gate = new NORGate(0);
+    circuit.components.push(gate);
+    gate.receiveInput(0, 0);
+    circuit.nextStep();
+    assert.equal(gate.outputPorts[0].value, 0);
+    assert.equal(gate.inputPorts[0].readyToBeProcessed, true);
+    gate.receiveInput(1, 0);
+    circuit.nextStep();
+    assert.equal(gate.outputPorts[0].value, 1);
+    assert.ok(gate.inputPorts.every(port => !port.readyToBeProcessed));
+});
+
+for (const [a, b, expected] of [[0, 0, 1], [0, 1, 1], [1, 0, 1], [1, 1, 0]]) {
+    test(`NAND ${a}, ${b} produces ${expected} and propagates`, () => {
+        const gate = new NANDGate(0);
+        const sink = new Component('sink', 1, 1, 0);
+        const components = [gate, sink];
+        gate.attachOutputPort(components, 0, 1, 0);
+        assert.equal(gate.componentName, 'NAND Gate');
+        gate.receiveInput(0, a);
+        gate.receiveInput(1, b);
+        gate.process(components);
+        assert.equal(gate.outputPorts[0].value, expected);
+        assert.equal(sink.inputPorts[0].value, expected);
+        assert.equal(sink.inputPorts[0].readyToBeProcessed, true);
+        assert.ok(gate.inputPorts.every(port => !port.readyToBeProcessed));
+    });
+}
+
+test('NAND waits for all configured inputs', () => {
+    const circuit = new Circuit('NAND input readiness');
+    const gate = new NANDGate(0);
+    circuit.components.push(gate);
+    gate.receiveInput(0, 0);
+    circuit.nextStep();
+    assert.equal(gate.outputPorts[0].value, 0);
+    assert.equal(gate.inputPorts[0].readyToBeProcessed, true);
+    gate.receiveInput(1, 1);
+    circuit.nextStep();
+    assert.equal(gate.outputPorts[0].value, 1);
+    assert.ok(gate.inputPorts.every(port => !port.readyToBeProcessed));
+});
+
+for (const [input, expected] of [[0, 1], [1, 0]]) {
+    test(`NOT ${input} produces ${expected} on every output and propagates`, () => {
+        const gate = new NOTGate(0, 1, 2);
+        const sink = new Component('sink', 1, 2, 0);
+        const components = [gate, sink];
+        gate.attachOutputPort(components, 0, 1, 0);
+        gate.attachOutputPort(components, 1, 1, 1);
+        assert.equal(gate.componentName, 'NOT Gate');
+        gate.receiveInput(0, input);
+        gate.process(components);
+        assert.deepEqual(gate.outputPorts.map(port => port.value), [expected, expected]);
+        assert.deepEqual(sink.inputPorts.map(port => port.value), [expected, expected]);
+        assert.ok(sink.inputPorts.every(port => port.readyToBeProcessed));
+        assert.ok(gate.inputPorts.every(port => !port.readyToBeProcessed));
+    });
+}
+
+test('NOT waits for its input before processing', () => {
+    const circuit = new Circuit('NOT input readiness');
+    const gate = new NOTGate(0);
+    circuit.components.push(gate);
+    assert.deepEqual([gate.inputPorts.length, gate.outputPorts.length], [1, 1]);
+    circuit.nextStep();
+    assert.equal(gate.outputPorts[0].value, 0);
+    gate.receiveInput(0, 0);
+    circuit.nextStep();
+    assert.equal(gate.outputPorts[0].value, 1);
+    assert.equal(gate.inputPorts[0].readyToBeProcessed, false);
+});
+
+test('NOT reads only the first input when configured with excess inputs', () => {
+    const gate = new NOTGate(0, 2);
+    gate.receiveInput(0, 0);
+    gate.receiveInput(1, 1);
+    gate.process([gate]);
+    assert.equal(gate.outputPorts[0].value, 1);
+    assert.ok(gate.inputPorts.every(port => !port.readyToBeProcessed));
+});
+
+for (const Gate of [ANDGate, ORGate, XORGate, NANDGate, NORGate]) {
     test(`${Gate.name} defaults to two inputs and one output`, () => {
         const gate = new Gate(0);
         assert.equal(gate.inputPorts.length, 2);
@@ -19,6 +120,10 @@ for (const [Gate, inputs, expected] of [
     [ORGate, [0, 0, 1, 0], 1],
     [XORGate, [1, 1, 1], 1],
     [XORGate, [1, 1, 1, 1], 0],
+    [NANDGate, [1, 1, 1], 0],
+    [NANDGate, [1, 1, 0, 1], 1],
+    [NORGate, [0, 0, 0], 1],
+    [NORGate, [0, 0, 1, 0], 0],
 ]) {
     test(`${Gate.name} processes ${inputs.join(', ')} on every output`, () => {
         const gate = new Gate(0, inputs.length, 2);
@@ -196,6 +301,8 @@ test('invalid connections do not modify ports', () => {
     const source = new Component('source', 0, 0, 1);
     const target = new Component('target', 1, 1, 0);
     const components = [source, target];
+    const originalSourceTarget = source.outputPorts[0].targetID;
+    const originalTargetSource = target.inputPorts[0].targetID;
     const oldError = console.error;
     console.error = () => {};
     try {
@@ -203,9 +310,42 @@ test('invalid connections do not modify ports', () => {
         source.attachOutputPort(components, 0, 1, 1);
         source.attachOutputPort(components, 0, 2, 0);
         assert.equal(source.outputPorts.length, 1);
-        assert.equal(source.outputPorts[0].targetID, undefined);
-        assert.equal(target.inputPorts[0].targetID, undefined);
+        assert.equal(source.outputPorts[0].targetID, originalSourceTarget);
+        assert.equal(target.inputPorts[0].targetID, originalTargetSource);
     } finally {
         console.error = oldError;
     }
+});
+
+test('Switch sends its state to the connected component', () => {
+    // 1. PREPARE
+    const sw = new Switch(0, 1);
+    const sink = new Component('sink', 1, 1, 0);
+    const components = [sw, sink];
+    sw.attachOutputPort(components, 0, 1, 0);
+
+    // 2. ACT
+    sw.process(components);
+
+    // 3. CHECK
+    assert.equal(sw.componentName, 'Switch');
+    assert.equal(sw.outputPorts[0].value, 1);
+    assert.equal(sink.inputPorts[0].value, 1);
+    assert.equal(sink.inputPorts[0].readyToBeProcessed, true);
+});
+
+test('Switch toggles between off and on', () => {
+    // PREPARE: a switch created without a starting state
+    const sw = new Switch(0);
+
+    // CHECK: it should start off
+    assert.equal(sw.isOn, 0);
+
+    // ACT + CHECK: one toggle turns it on
+    sw.toggle();
+    assert.equal(sw.isOn, 1);
+
+    // ACT + CHECK: a second toggle turns it off again
+    sw.toggle();
+    assert.equal(sw.isOn, 0);
 });
